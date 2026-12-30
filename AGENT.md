@@ -70,12 +70,12 @@ Implemented and kept:
 - wiki-style linking `[[note]]` and backlinks
 - markdown rendering of note content
 - themes (group notes) and an AI theme synopsis (OpenAI, on demand only)
+- note map at `/map`: connected notes and their natural groups. It loads on demand and must never slow the editor
 
 Not in scope during the migration: new features of any kind. The only deliberate behaviour change is the paginated `notes.list`. Syncing `[[wikilinks]]` into the `links` table on save is Phase 10, after parity.
 
 Still forbidden:
 
-- graph view
 - plugins
 - collaboration
 - mobile apps

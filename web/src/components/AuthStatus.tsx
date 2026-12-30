@@ -12,7 +12,7 @@ export function AuthStatus() {
 
   return (
     <div className="flex items-center gap-3 text-sm">
-      <span className="text-gray-700">{user.email}</span>
+      <span className="hidden text-gray-700 sm:inline">{user.email}</span>
       <a href={LOGOUT_URL} className="text-red-500 hover:underline">
         Logout
       </a>

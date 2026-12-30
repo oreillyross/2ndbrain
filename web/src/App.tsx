@@ -1,5 +1,6 @@
-import { Route, Switch, Link } from "wouter";
-import { Brain } from "lucide-react";
+import { lazy, Suspense } from "react";
+import { Route, Switch, Link, useRoute } from "wouter";
+import { Brain, Orbit } from "lucide-react";
 import { trpc } from "./lib/trpc";
 
 import Home from "./pages/Home";
@@ -7,12 +8,25 @@ import SingleNote from "./pages/SingleNote";
 import {AuthStatus} from "./components/AuthStatus"
 import { ThemeDetail } from "./pages/ThemeDetailPage";
 
+// Loaded on demand, so the map adds nothing to the time to write a note.
+const MapPage = lazy(() => import("./pages/MapPage"));
+
 export default function App() {
+  const [onMap] = useRoute("/map");
   const { data: user, isLoading } = trpc.auth.me.useQuery(undefined, {
     staleTime: 1000 * 60 * 5,
   });
 
   if (isLoading) return null;
+
+  // The map fills the screen and has its own way back.
+  if (onMap && user) {
+    return (
+      <Suspense fallback={<div className="fixed inset-0 bg-[#05060a]" />}>
+        <MapPage />
+      </Suspense>
+    );
+  }
 
   return (
     <div className="min-h-screen flex flex-col">
@@ -27,7 +41,16 @@ export default function App() {
             </div>
           </Link>
 
-          <div className="ml-auto">
+          <div className="ml-auto pt-6 flex items-center gap-4">
+            {user && (
+              <Link
+                href="/map"
+                className="flex items-center gap-1.5 text-sm text-gray-700 hover:text-gray-950 transition"
+              >
+                <Orbit className="w-4 h-4" />
+                Map
+              </Link>
+            )}
             <AuthStatus />
           </div>
         </nav>
