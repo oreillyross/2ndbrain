@@ -1,5 +1,5 @@
 import { TRPCError } from "@trpc/server";
-import { and, asc, count, desc, eq, inArray, isNotNull, lt, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, lt, or, sql } from "drizzle-orm";
 import type { DB } from "./types";
 import { links, notes, themes, users } from "./schema";
 import { extractLinks } from "../lib/extractLinks";
@@ -291,6 +291,12 @@ export function forUser(db: DB, userId: string) {
        */
       async get() {
         const own = eq(notes.userId, userId);
+        const shown = db
+          .select({ id: notes.id })
+          .from(notes)
+          .where(own)
+          .orderBy(desc(notes.updatedAt), desc(notes.rid))
+          .limit(GRAPH_MAX_NOTES);
         const [noteRows, [{ total }], linkRows, themeRows, wikiRows] = await db.batch([
           db
             .select({ id: notes.id, title: notes.title, themeId: notes.themeId })
@@ -302,7 +308,10 @@ export function forUser(db: DB, userId: string) {
           db
             .select({ from: links.fromNoteId, to: links.toNoteId })
             .from(links)
-            .where(and(eq(links.userId, userId), isNotNull(links.toNoteId)))
+            // Only links between shown notes, so that others do not use up the limit.
+            .where(
+              and(eq(links.userId, userId), inArray(links.fromNoteId, shown), inArray(links.toNoteId, shown)),
+            )
             .limit(GRAPH_MAX_LINKS),
           db.select({ id: themes.id, name: themes.name }).from(themes).where(eq(themes.userId, userId)),
           db

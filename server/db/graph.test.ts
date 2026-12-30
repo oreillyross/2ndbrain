@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import { testDb, twoUsers, type TestDb } from "../test/helpers";
-import type { Repo } from "./repo";
+import { GRAPH_MAX_NOTES, type Repo } from "./repo";
 
 let t: TestDb;
 let repoA: Repo;
@@ -64,6 +64,28 @@ describe("graph.get", () => {
 
     expect(g.notes.map((n) => n.id)).toEqual([a.id]);
     expect(g).toMatchObject({ themes: [], edges: [], total: 1 });
+  });
+
+  it("should not let links between older, hidden notes use up the link limit", async () => {
+    const [old, a, b] = await makeNotes(repoA, "Old", "Alpha", "Beta");
+    await t.raw.execute({ sql: "update notes set updated_at = 1 where id = ?", args: [old.id] });
+    const fill = "with recursive n(i) as (select 1 union all select i + 1 from n where i < ?)";
+    await t.raw.batch([
+      {
+        sql: `${fill} insert into notes (id, user_id, title) select 'f' || i, (select user_id from notes where id = ?), 'F' || i from n`,
+        args: [GRAPH_MAX_NOTES - 2, a.id],
+      },
+      {
+        sql: `${fill} insert into links (id, user_id, from_note_id, to_note_id, to_title) select 'l' || i, (select user_id from notes where id = ?), ?, ?, 'Old' from n`,
+        args: [3000, a.id, old.id, old.id],
+      },
+    ]);
+    await repoA.links.create({ fromId: a.id, toId: b.id, toTitle: "Beta" });
+
+    const g = await repoA.graph.get();
+
+    expect(g.notes.map((n) => n.id)).not.toContain(old.id);
+    expect(g.edges).toEqual([{ from: a.id, to: b.id, kind: "link" }]);
   });
 
   it("should use one DB round trip", async () => {
