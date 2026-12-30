@@ -100,3 +100,14 @@ The Railway MVP was a mistake in the request: the MVP is hosted on Cloudflare.
 - **Restore refuses a non-empty database**; no merge mode.
 - **Separate read-only Turso token** (`BACKUP_TURSO_AUTH_TOKEN`) for the backup job; the backup repo is a GitHub repository variable `BACKUP_REPO` + fine-grained token `BACKUP_REPO_TOKEN`. Workflow no-ops with a notice until they exist, like the deploy workflow.
 - **`tsx` back as a devDependency** to run the Node-only backup CLI (`npm run backup -- <export|verify|restore> <dir>`).
+
+## Note map (2026-12-30, Ross)
+
+Ross asked for a visual page of the connected notes and their groups. This replaces the "no graph view" rule in `AGENT.md`.
+
+- **Route `/map`**, linked in the header. It is a separate chunk, so the other pages do not load it.
+- **Data:** `graph.get`, 1 round trip, no note content. Limits: newest 1,000 notes, 3,000 links, and the first 10,000 characters of the newest 100 notes that contain `[[`. The page tells the user when it does not show all notes.
+- **Connections** are rows in `links` (solid lines) and `[[title]]` text that matches a note title (dashed lines). The map only reads: it does not write `[[title]]` text into `links` (KICKOFF Phase 10).
+- **Groups** come from Louvain community detection in the browser. A link has weight 1. A shared theme has weight 0.5. A group takes the name of its theme when half of its notes share one, and the title of its most connected note when they do not.
+- **Adrift** notes have no connections and orbit the black hole.
+- **Drawing** is WebGL 2 without a 3D library. The one new dependency is the font (`@fontsource/oxanium`), served from our own origin because of the CSP.

@@ -14,6 +14,7 @@
     "backup": "tsx server/backup/cli.ts"
   },
   "dependencies": {
+    "@fontsource/oxanium": "^6.0.0",
     "@hono/trpc-server": "^0.4.2",
     "@libsql/client": "^0.18.0",
     "@tanstack/react-query": "^5.90.21",

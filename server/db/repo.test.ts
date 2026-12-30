@@ -180,6 +180,7 @@ describe("round-trip budgets", () => {
       ["notes.getByTitle", 1, () => repo.notes.getByTitle("A")],
       ["notes.byTheme", 1, () => repo.notes.byTheme(th.id)],
       ["notes.assignTheme", 1, () => repo.notes.assignTheme({ noteId: a.id, themeId: th.id })],
+      ["graph.get", 1, () => repo.graph.get()],
       ["notes.search", 1, () => repo.notes.search("A")],
       ["links.create", 2, () => repo.links.create({ fromId: b.id, toId: a.id, toTitle: "A" })],
       ["links.getLinked", 1, () => repo.links.getLinked(a.id)],

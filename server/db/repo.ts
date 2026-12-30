@@ -1,7 +1,8 @@
 import { TRPCError } from "@trpc/server";
-import { and, asc, count, desc, eq, inArray, lt, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, isNotNull, lt, or, sql } from "drizzle-orm";
 import type { DB } from "./types";
 import { links, notes, themes, users } from "./schema";
+import { extractLinks } from "../lib/extractLinks";
 
 /**
  * Owner-scoped data access. Every method bakes in `user_id = ?`; routers get
@@ -11,6 +12,12 @@ import { links, notes, themes, users } from "./schema";
  * Round-trip budget: every method makes at most 2 DB round trips (a `batch`
  * counts as one). `themes.summarise` composes up to 3 in its router.
  */
+
+/** Limits for the note map, so one request stays inside the Worker CPU limit. */
+export const GRAPH_MAX_NOTES = 1000;
+const GRAPH_MAX_LINKS = 3000;
+const GRAPH_MAX_WIKI_NOTES = 100;
+const GRAPH_MAX_WIKI_CHARS = 10_000;
 
 const notFound = () => new TRPCError({ code: "NOT_FOUND" });
 
@@ -274,6 +281,58 @@ export function forUser(db: DB, userId: string) {
           .innerJoin(notes, eq(notes.id, links.fromNoteId))
           .where(and(eq(links.userId, userId), eq(links.toNoteId, noteId), eq(notes.userId, userId)))
           .orderBy(asc(notes.title));
+      },
+    },
+
+    graph: {
+      /**
+       * 1 RT (batch). The newest notes (no content), the links between them, and
+       * the `[[title]]` mentions in their text that match a note title.
+       */
+      async get() {
+        const own = eq(notes.userId, userId);
+        const [noteRows, [{ total }], linkRows, themeRows, wikiRows] = await db.batch([
+          db
+            .select({ id: notes.id, title: notes.title, themeId: notes.themeId })
+            .from(notes)
+            .where(own)
+            .orderBy(desc(notes.updatedAt), desc(notes.rid))
+            .limit(GRAPH_MAX_NOTES),
+          db.select({ total: count() }).from(notes).where(own),
+          db
+            .select({ from: links.fromNoteId, to: links.toNoteId })
+            .from(links)
+            .where(and(eq(links.userId, userId), isNotNull(links.toNoteId)))
+            .limit(GRAPH_MAX_LINKS),
+          db.select({ id: themes.id, name: themes.name }).from(themes).where(eq(themes.userId, userId)),
+          db
+            .select({
+              id: notes.id,
+              text: sql<string>`substr(${notes.content}, 1, ${GRAPH_MAX_WIKI_CHARS})`,
+            })
+            .from(notes)
+            .where(and(own, sql`instr(${notes.content}, '[[') > 0`))
+            .orderBy(desc(notes.updatedAt))
+            .limit(GRAPH_MAX_WIKI_NOTES),
+        ]);
+
+        const known = new Set(noteRows.map((n) => n.id));
+        const byTitle = new Map(noteRows.map((n) => [n.title.trim().toLowerCase(), n.id]));
+        const seen = new Set<string>();
+        const edges: { from: string; to: string; kind: "link" | "mention" }[] = [];
+        const add = (from: string, to: string | null | undefined, kind: "link" | "mention") => {
+          if (!to || from === to || !known.has(from) || !known.has(to)) return;
+          // One edge for each pair of notes, whichever way it points.
+          const key = from < to ? from + to : to + from;
+          if (seen.has(key)) return;
+          seen.add(key);
+          edges.push({ from, to, kind });
+        };
+        for (const l of linkRows) add(l.from, l.to, "link");
+        for (const w of wikiRows) {
+          for (const title of extractLinks(w.text)) add(w.id, byTitle.get(title.toLowerCase()), "mention");
+        }
+        return { notes: noteRows, themes: themeRows, edges, total };
       },
     },
 

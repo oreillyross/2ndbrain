@@ -106,6 +106,11 @@ const cases: Record<string, (f: Fixture) => Promise<void>> = {
   "themes.list": async ({ repoB, a }) => {
     expect((await repoB.themes.list()).map((t) => t.id)).not.toContain(a.theme);
   },
+  "graph.get": async ({ repoB, bNote }) => {
+    const g = await repoB.graph.get();
+    expect(g.notes.map((n) => n.id)).toEqual([bNote]);
+    expect(g).toMatchObject({ themes: [], edges: [], total: 1 });
+  },
   "themes.getById": async ({ repoB, a }) => {
     expect(await repoB.themes.getById(a.theme)).toBeNull();
   },

@@ -2,6 +2,7 @@ import { router, publicProcedure } from "./init";
 import { notesRouter } from "./routers/notes";
 import { linksRouter } from "./routers/links";
 import { themesRouter } from "./routers/themes";
+import { graphRouter } from "./routers/graph";
 import { authRouter } from "./routers/auth";
 
 export const appRouter = router({
@@ -11,6 +12,7 @@ export const appRouter = router({
   notes: notesRouter,
   links: linksRouter,
   themes: themesRouter,
+  graph: graphRouter,
   auth: authRouter,
 });
 
