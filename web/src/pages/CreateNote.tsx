@@ -11,7 +11,7 @@ export default function CreateNote() {
   const [debouncedTitle, setDebouncedTitle] = useState("");
 
   const [, navigate] = useLocation();
-  const inputRef = useRef<HTMLInputElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
 
   const utils = trpc.useUtils();
 
@@ -48,42 +48,66 @@ export default function CreateNote() {
   }, []);
 
   // ✅ FIXED keyboard logic
-  function handleKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
-    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-      e.preventDefault();
+  function handleKeyDown(e: React.KeyboardEvent<HTMLTextAreaElement>) {
+    // With no results to pick from, the arrows move between the wrapped lines.
+    if (limitedResults.length > 0 && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
       onKeyDown(e);
       return;
     }
 
     if (e.key === "Enter") {
       e.preventDefault();
-
-      const selected = limitedResults[activeIndex];
-
-      // 👉 if result exists → open it
-      if (selected) {
-        navigate(`/note/${selected.id}`);
-        return;
-      }
-
-      // 👉 otherwise create new
-      if (title.trim()) {
-        createNote.mutate({ title });
-      }
+      submit();
     }
+  }
+
+  function submit() {
+    const selected = limitedResults[activeIndex];
+
+    // 👉 if result exists → open it
+    if (selected) {
+      navigate(`/note/${selected.id}`);
+      return;
+    }
+
+    // 👉 otherwise create new
+    if (title.trim()) {
+      createNote.mutate({ title });
+    }
+  }
+
+  function handleChange(e: React.ChangeEvent<HTMLTextAreaElement>) {
+    // Some phone keyboards send Enter only as a line break, not as a key press.
+    if ((e.nativeEvent as InputEvent).inputType === "insertLineBreak") {
+      submit();
+      return;
+    }
+    // A title is one line of text, so pasted line breaks become spaces.
+    setTitle(e.target.value.replace(/\n/g, " "));
   }
 
   return (
     <div className="flex justify-center">
       <div className="relative w-full max-w-xl">
-        <input
-          ref={inputRef}
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-          onKeyDown={handleKeyDown}
-          placeholder="Type a thought..."
-          className="w-full text-lg p-2 border-none outline-none"
-        />
+        {/* The hidden copy of the text sets the height, so the box grows as lines wrap. */}
+        <div className="grid text-lg">
+          <div
+            aria-hidden
+            className="invisible col-start-1 row-start-1 min-w-0 p-2 whitespace-pre-wrap break-words"
+          >
+            {title + " "}
+          </div>
+          <textarea
+            ref={inputRef}
+            value={title}
+            onChange={handleChange}
+            onKeyDown={handleKeyDown}
+            rows={1}
+            enterKeyHint="go"
+            placeholder="Type a thought..."
+            className="col-start-1 row-start-1 min-w-0 w-full p-2 border-none outline-none resize-none overflow-hidden break-words"
+          />
+        </div>
 
         {limitedResults.length > 0 && title.length > 1 && (
           <div className="absolute mt-2 w-full bg-white border rounded shadow text-sm z-10">
